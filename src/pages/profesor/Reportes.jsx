@@ -81,8 +81,13 @@ export default function Reportes() {
           ? `${hemi.nombre}: ${motivos.join(' y ')}`
           : []
       })
+      // Las coevaluaciones pendientes solo generan advertencia, no bloquean.
+      const bloqueado = reportes.some(
+        ({ reporte }) =>
+          reporte.totalEstudiantes === 0 || reporte.pendientesDocente.length > 0
+      )
 
-      if (pendientes.length > 0 && !forzado) {
+      if (bloqueado && !forzado) {
         const mensaje = `No se puede generar el reporte porque aún no está completo: ${pendientes.join(
           '. '
         )}.`
@@ -112,7 +117,7 @@ export default function Reportes() {
         nombrePeriodo: contexto.periodoNombre,
         nombresHemisemestres: nombres
       })
-      if (forzado && pendientes.length > 0) {
+      if (pendientes.length > 0) {
         const mensaje = `Reporte generado con notas incompletas: ${pendientes.join(
           '. '
         )}. La coevaluación usa el promedio actual de las coevaluaciones recibidas; las notas sin datos aparecerán como "Pendiente".`
@@ -174,8 +179,9 @@ export default function Reportes() {
           <div>
             <h2 className="text-lg">Selecciona el reporte</h2>
             <p className="text-sm text-ink-soft mt-1">
-              La generación normal exige calificaciones docentes y coevaluaciones completas.
-              La generación forzada permite descargar el reporte con datos pendientes.
+              La generación normal exige las calificaciones docentes completas y usa el
+              promedio actual de las coevaluaciones recibidas. La generación forzada
+              permite descargar el reporte aunque falten calificaciones docentes.
             </p>
           </div>
           <label className="flex flex-col gap-1.5 text-xs font-semibold text-ink-mid max-w-md">
