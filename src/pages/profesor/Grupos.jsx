@@ -70,6 +70,12 @@ export default function Grupos() {
         schema: 'public',
         table: 'paralelos',
         filter: `id=eq.${contexto?.paraleloId}`
+      },
+      {
+        event: '*',
+        schema: 'public',
+        table: 'hemisemestres',
+        filter: `paralelo_id=eq.${contexto?.paraleloId}`
       }
     ],
     [contexto?.paraleloId]
@@ -100,7 +106,7 @@ export default function Grupos() {
     try {
       const [gs, estado, estadoAuto] = await Promise.all([
         obtenerGruposConDetalle(contexto.paraleloId, hemisemestreActivo.id),
-        obtenerEstadoAsignacion(contexto.paraleloId),
+        obtenerEstadoAsignacion(contexto.paraleloId, hemisemestreActivo.id),
         obtenerEstadoAutoevaluacion(contexto.paraleloId, hemisemestreActivo.id)
       ])
       // Conserva los grupos visibles aunque falle una consulta secundaria,
@@ -230,21 +236,22 @@ export default function Grupos() {
     }
   }
 
-  async function cambiarEstado() {
+  async function cambiarEstadoAsignacion() {
     setGuardandoEstado(true)
     setError('')
     try {
-      if (estadoAsignacion === 'finalizada') {
-        await reabrirAsignacion(contexto.paraleloId)
-        setEstadoAsignacion('abierta')
+      const estadoNuevo =
+        estadoAsignacion === 'finalizada' ? 'abierta' : 'finalizada'
+      if (estadoNuevo === 'finalizada') {
+        await finalizarAsignacion(contexto.paraleloId, hemisemestreActivo.id)
       } else {
-        await finalizarAsignacion(contexto.paraleloId)
-        setEstadoAsignacion('finalizada')
+        await reabrirAsignacion(contexto.paraleloId, hemisemestreActivo.id)
       }
+      setEstadoAsignacion(estadoNuevo)
       notificar.exito(
-        estadoAsignacion === 'finalizada'
-          ? 'La asignación fue reabierta.'
-          : 'La asignación fue finalizada.'
+        estadoNuevo === 'finalizada'
+          ? `La asignación de ${hemisemestreActivo.nombre} fue finalizada.`
+          : `La asignación de ${hemisemestreActivo.nombre} fue reabierta.`
       )
     } catch (e) {
       setError(e.message)
@@ -415,7 +422,7 @@ export default function Grupos() {
             forma individual.
           </p>
           {usaAsignacionAutonoma ? (
-            <div className="flex flex-wrap items-center gap-3 mt-4">
+            <div className="mt-4 flex flex-wrap items-center gap-3">
               <Badge
                 variant={estadoAsignacion === 'finalizada' ? 'ok' : 'pending'}
               >
@@ -427,7 +434,7 @@ export default function Grupos() {
                 variant={
                   estadoAsignacion === 'finalizada' ? 'outline' : 'primary'
                 }
-                onClick={cambiarEstado}
+                onClick={cambiarEstadoAsignacion}
                 disabled={guardandoEstado}
               >
                 {guardandoEstado
@@ -438,7 +445,7 @@ export default function Grupos() {
               </Button>
             </div>
           ) : (
-            <p className="text-xs text-ink-soft mt-4">
+            <p className="mt-4 text-xs text-ink-soft">
               La asignación autónoma todavía no está disponible para esta
               materia.
             </p>
@@ -522,6 +529,7 @@ export default function Grupos() {
                 Boolean(estadosGuardados.get(g.id)) !==
                 Boolean(g.coevaluacionHabilitada)
               }
+              disabledCoevaluacion={guardandoCoeval}
               onToggleCheck={handleToggleCheck}
               onToggleBloqueo={miembro => handleToggleBloqueo(g.id, miembro)}
               bloqueoEnCurso={usuarioId =>

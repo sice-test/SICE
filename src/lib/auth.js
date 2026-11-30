@@ -104,7 +104,7 @@ export async function obtenerContextoEstudiante(usuarioId) {
   const { data, error } = await supabase
     .from('matriculas')
     .select(
-      'paralelo_id, paralelos(codigo, estado_asignacion, materias(nombre), periodos(nombre))'
+      'paralelo_id, paralelos(codigo, materias(nombre), periodos(nombre))'
     )
     .eq('usuario_id', usuarioId)
     .order('id', { ascending: false })
@@ -134,7 +134,6 @@ export async function obtenerContextoEstudiante(usuarioId) {
     materiaNombre: p?.materias?.nombre ?? '—',
     periodoNombre: p?.periodos?.nombre ?? '—',
     etiqueta: `${p?.materias?.nombre ?? '—'} ${p?.codigo ?? ''} · ${p?.periodos?.nombre ?? '—'}`,
-    estadoAsignacion: p?.estado_asignacion ?? 'abierta',
     membresias,
     grupoId: null,
     rolGrupo: null,

@@ -33,6 +33,7 @@ export default function MiGrupo() {
   const otroHemi = (hemisemestres ?? []).find(
     h => h.id !== hemisemestreActivo?.id
   )
+  const puedeAplicarAmbos = otroHemi?.estado_asignacion !== 'finalizada'
   const membresiaOtroHemi = otroHemi
     ? contexto?.membresias?.[otroHemi.id]
     : null
@@ -53,8 +54,8 @@ export default function MiGrupo() {
       {
         event: '*',
         schema: 'public',
-        table: 'paralelos',
-        filter: `id=eq.${contexto?.paraleloId}`
+        table: 'hemisemestres',
+        filter: `paralelo_id=eq.${contexto?.paraleloId}`
       }
     ],
     [contexto?.paraleloId]
@@ -71,7 +72,8 @@ export default function MiGrupo() {
   useRealtimeRefresh({
     subscriptions: realtimeSubscriptions,
     enabled: Boolean(contexto?.paraleloId && hemisemestreActivo?.id),
-    onChange: ({ silent } = {}) => cargar(silent)
+    onChange: ({ silent } = {}) =>
+      Promise.all([cargar(silent), recargarContexto?.(false)])
   })
 
   async function cargar(silenciosa = false) {
@@ -111,7 +113,7 @@ export default function MiGrupo() {
       null,
     [grupos, perfil?.id]
   )
-  const abierta = contexto?.estadoAsignacion !== 'finalizada'
+  const abierta = hemisemestreActivo?.estado_asignacion !== 'finalizada'
 
   async function guardarAsignacion(grupoId) {
     const borrador = borradores[grupoId] ?? {
@@ -128,7 +130,9 @@ export default function MiGrupo() {
         rolGrupo: borrador.rol,
         lider: borrador.lider,
         hemisemestreId:
-          aplicarAmbos || !otroHemi ? null : hemisemestreActivo.id
+          (aplicarAmbos && puedeAplicarAmbos) || !otroHemi
+            ? null
+            : hemisemestreActivo.id
       })
       await Promise.all([cargar(true), recargarContexto?.(false)])
       setExito('Tu asignación se guardó correctamente.')
@@ -233,7 +237,7 @@ export default function MiGrupo() {
         </Panel>
       )}
 
-      {abierta && otroHemi && (
+      {abierta && otroHemi && puedeAplicarAmbos && (
         <label className="inline-flex items-center gap-2 mb-4 cursor-pointer text-sm font-semibold text-ink-mid">
           <input
             type="checkbox"
@@ -243,6 +247,12 @@ export default function MiGrupo() {
           />
           Aplicar mi elección también en {etiquetaHemisemestre(otroHemi)}
         </label>
+      )}
+      {abierta && otroHemi && !puedeAplicarAmbos && (
+        <p className="mb-4 text-xs text-ink-soft">
+          La asignación de {etiquetaHemisemestre(otroHemi)} ya fue finalizada;
+          los cambios se aplicarán solo a {etiquetaHemisemestre(hemisemestreActivo)}.
+        </p>
       )}
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">

@@ -18,6 +18,9 @@ import Pendientes from './pages/profesor/Pendientes.jsx'
 import Estudiantes from './pages/profesor/Estudiantes.jsx'
 import Reportes from './pages/profesor/Reportes.jsx'
 import Admin from './pages/profesor/Admin/index.jsx'
+import InicioAdmin from './pages/profesor/Admin/Inicio.jsx'
+import CrearMateriaParalelo from './pages/profesor/Admin/CrearMateriaParalelo.jsx'
+import FinalizarHemisemestre from './pages/profesor/Admin/FinalizarHemisemestre.jsx'
 import Coevaluaciones from './pages/profesor/Coevaluaciones.jsx'
 
 // Páginas del estudiante
@@ -151,7 +154,17 @@ export default function App() {
                   <Admin />
                 </RequiereProfesor>
               }
-            />
+            >
+              <Route index element={<InicioAdmin />} />
+              <Route
+                path="crear-materia-paralelo"
+                element={<CrearMateriaParalelo />}
+              />
+              <Route
+                path="finalizar-hemisemestre"
+                element={<FinalizarHemisemestre />}
+              />
+            </Route>
             <Route
               path="profesor/estudiantes"
               element={

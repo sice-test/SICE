@@ -99,10 +99,12 @@ for each row execute function public.validar_matricula_un_periodo();
 -- Siempre exactamente 2 por paralelo; se crean automáticamente via trigger.
 -- El profesor nunca los crea ni edita manualmente.
 create table public.hemisemestres (
-  id          uuid primary key default gen_random_uuid(),
-  paralelo_id uuid not null references public.paralelos(id) on delete cascade,
-  nombre      text not null,
-  orden       int  not null check (orden in (1, 2)),
+  id                 uuid primary key default gen_random_uuid(),
+  paralelo_id        uuid not null references public.paralelos(id) on delete cascade,
+  nombre             text not null,
+  orden              int  not null check (orden in (1, 2)),
+  estado_asignacion  text not null default 'abierta'
+    check (estado_asignacion in ('abierta', 'finalizada')),
   unique (paralelo_id, orden)
 );
 
@@ -581,12 +583,6 @@ begin
   ) then
     raise exception 'El estudiante no está matriculado en este paralelo';
   end if;
-  if not exists (
-    select 1 from public.paralelos
-     where id = p_paralelo_id and estado_asignacion = 'abierta'
-  ) then
-    raise exception 'La etapa de asignación está finalizada';
-  end if;
   if p_hemisemestre_id is not null and not exists (
     select 1 from public.hemisemestres
      where id = p_hemisemestre_id and paralelo_id = p_paralelo_id
@@ -595,16 +591,20 @@ begin
   end if;
 
   for v_hemi in
-    select h.id, h.nombre
+    select h.id, h.nombre, h.estado_asignacion
       from public.hemisemestres h
      where h.paralelo_id = p_paralelo_id
        and (p_hemisemestre_id is null or h.id = p_hemisemestre_id)
      order by h.orden
+     for update
   loop
     v_sufijo := case
       when p_hemisemestre_id is null then ' (' || v_hemi.nombre || ')'
       else ''
     end;
+    if v_hemi.estado_asignacion = 'finalizada' then
+      raise exception 'La asignación del % está finalizada', v_hemi.nombre;
+    end if;
 
     delete from public.grupo_miembros
      where usuario_id = auth.uid()
@@ -633,7 +633,10 @@ begin
 end;
 $$;
 
-create or replace function public.finalizar_asignacion(p_paralelo_id uuid)
+create or replace function public.finalizar_asignacion(
+  p_paralelo_id uuid,
+  p_hemisemestre_id uuid
+)
 returns void
 language plpgsql
 security definer
@@ -645,69 +648,107 @@ declare
   matriculados integer;
   asignados integer;
   sin_grupo integer;
+  estudiantes_sin_matricula integer;
   grupo record;
-  v_hemi record;
+  estado text;
+  nombre_hemi text;
+  materia_nombre text;
 begin
   if not public.puede_gestionar_paralelo(p_paralelo_id) then
     raise exception 'No autorizado';
   end if;
 
+  select h.estado_asignacion, h.nombre
+    into estado, nombre_hemi
+    from public.hemisemestres h
+   where h.id = p_hemisemestre_id
+     and h.paralelo_id = p_paralelo_id
+   for update;
+  if not found then
+    raise exception 'El hemisemestre no pertenece al paralelo';
+  end if;
+  if estado = 'finalizada' then
+    return;
+  end if;
+
+  select m.nombre into materia_nombre
+    from public.paralelos p
+    join public.materias m on m.id = p.materia_id
+   where p.id = p_paralelo_id;
+
   select count(*) into cantidad_grupos
     from public.grupos where paralelo_id = p_paralelo_id;
-  if cantidad_grupos <> 7 then
+  if cantidad_grupos = 0 then
+    raise exception 'Debe existir al menos un grupo para finalizar la asignación del %', nombre_hemi;
+  end if;
+  if materia_nombre in ('Sistemas Digitales', 'Plataformas de Hardware')
+     and cantidad_grupos <> 7 then
     raise exception 'El paralelo debe tener exactamente siete grupos';
   end if;
 
   select count(*) into matriculados
     from public.matriculas where paralelo_id = p_paralelo_id;
 
-  for v_hemi in
-    select id, nombre from public.hemisemestres
-     where paralelo_id = p_paralelo_id
-     order by orden
+  select count(*) into grupos_sin_integrantes
+    from public.grupos g
+   where g.paralelo_id = p_paralelo_id
+     and not exists (
+       select 1 from public.grupo_miembros gm
+        where gm.grupo_id = g.id
+          and gm.hemisemestre_id = p_hemisemestre_id
+     );
+  if grupos_sin_integrantes > 0 then
+    raise exception 'Todos los grupos deben tener al menos un integrante (%)', nombre_hemi;
+  end if;
+
+  select count(distinct gm.usuario_id) into estudiantes_sin_matricula
+    from public.grupo_miembros gm
+    join public.grupos g on g.id = gm.grupo_id
+   where g.paralelo_id = p_paralelo_id
+     and gm.hemisemestre_id = p_hemisemestre_id
+     and not exists (
+       select 1 from public.matriculas m
+        where m.paralelo_id = p_paralelo_id
+          and m.usuario_id = gm.usuario_id
+     );
+  if estudiantes_sin_matricula > 0 then
+    raise exception 'Hay % integrante(s) en grupos del % que no están matriculados en este paralelo', estudiantes_sin_matricula, nombre_hemi;
+  end if;
+
+  select count(distinct gm.usuario_id) into asignados
+    from public.grupo_miembros gm
+    join public.grupos g on g.id = gm.grupo_id
+   where g.paralelo_id = p_paralelo_id
+     and gm.hemisemestre_id = p_hemisemestre_id;
+  sin_grupo := matriculados - asignados;
+  if sin_grupo > 0 then
+    raise exception 'Hay % estudiante(s) matriculado(s) sin grupo en el %. Revisa el paso Estudiantes y la asignación de grupos', sin_grupo, nombre_hemi;
+  end if;
+
+  for grupo in
+    select id, numero from public.grupos where paralelo_id = p_paralelo_id
   loop
-    select count(*) into grupos_sin_integrantes
-      from public.grupos g
-     where g.paralelo_id = p_paralelo_id
-       and not exists (
-         select 1 from public.grupo_miembros gm
-          where gm.grupo_id = g.id
-            and gm.hemisemestre_id = v_hemi.id
-       );
-    if grupos_sin_integrantes > 0 then
-      raise exception 'Todos los grupos deben tener al menos un integrante (%)', v_hemi.nombre;
+    if (
+      select count(*) from public.grupo_miembros
+       where grupo_id = grupo.id
+         and hemisemestre_id = p_hemisemestre_id
+         and lider
+    ) <> 1 then
+      raise exception 'El grupo % debe tener exactamente un líder en el %', grupo.numero, nombre_hemi;
     end if;
-
-    select count(distinct gm.usuario_id) into asignados
-      from public.grupo_miembros gm
-     where gm.hemisemestre_id = v_hemi.id;
-    sin_grupo := matriculados - asignados;
-    if sin_grupo > 0 then
-      raise exception 'Hay % estudiante(s) matriculado(s) sin grupo en el %. Revisa el paso Estudiantes y la asignación de grupos', sin_grupo, v_hemi.nombre;
-    elsif sin_grupo < 0 then
-      raise exception 'Hay % integrante(s) en grupos del % que no están matriculados en este paralelo', abs(sin_grupo), v_hemi.nombre;
-    end if;
-
-    for grupo in
-      select id, numero from public.grupos where paralelo_id = p_paralelo_id
-    loop
-      if (
-        select count(*) from public.grupo_miembros
-         where grupo_id = grupo.id
-           and hemisemestre_id = v_hemi.id
-           and lider
-      ) <> 1 then
-        raise exception 'El grupo % debe tener exactamente un líder en el %', grupo.numero, v_hemi.nombre;
-      end if;
-    end loop;
   end loop;
 
-  update public.paralelos set estado_asignacion = 'finalizada'
-   where id = p_paralelo_id;
+  update public.hemisemestres
+     set estado_asignacion = 'finalizada'
+   where id = p_hemisemestre_id
+     and paralelo_id = p_paralelo_id;
 end;
 $$;
 
-create or replace function public.reabrir_asignacion(p_paralelo_id uuid)
+create or replace function public.reabrir_asignacion(
+  p_paralelo_id uuid,
+  p_hemisemestre_id uuid
+)
 returns void
 language plpgsql
 security definer
@@ -717,15 +758,22 @@ begin
   if not public.puede_gestionar_paralelo(p_paralelo_id) then
     raise exception 'No autorizado';
   end if;
-  update public.paralelos set estado_asignacion = 'abierta'
-   where id = p_paralelo_id;
+  update public.hemisemestres
+     set estado_asignacion = 'abierta'
+   where id = p_hemisemestre_id
+     and paralelo_id = p_paralelo_id;
+  if not found then
+    raise exception 'El hemisemestre no pertenece al paralelo';
+  end if;
 end;
 $$;
 
 revoke all on function public.asignar_estudiante_grupo(uuid, uuid, text, boolean, uuid) from public;
+revoke all on function public.finalizar_asignacion(uuid, uuid) from public;
+revoke all on function public.reabrir_asignacion(uuid, uuid) from public;
 grant execute on function public.asignar_estudiante_grupo(uuid, uuid, text, boolean, uuid) to authenticated;
-grant execute on function public.finalizar_asignacion(uuid) to authenticated;
-grant execute on function public.reabrir_asignacion(uuid) to authenticated;
+grant execute on function public.finalizar_asignacion(uuid, uuid) to authenticated;
+grant execute on function public.reabrir_asignacion(uuid, uuid) to authenticated;
 
 -- ============================================================
 -- 6. FUNCIÓN SECURITY DEFINER — promedios anonimizados
@@ -1126,7 +1174,8 @@ begin
     'grupo_miembros',
     'grupos',
     'grupo_temas',
-    'paralelos'
+    'paralelos',
+    'hemisemestres'
   ] loop
     if exists (
       select 1
@@ -1288,6 +1337,41 @@ revoke all on function public.configurar_autoevaluacion(uuid, uuid, boolean)
 from public;
 grant execute on function public.configurar_autoevaluacion(uuid, uuid, boolean)
 to authenticated;
+
+create or replace function public.finalizar_hemisemestre(
+  p_paralelo_id uuid,
+  p_hemisemestre_id uuid
+)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if not public.puede_gestionar_paralelo(p_paralelo_id) then
+    raise exception 'No autorizado';
+  end if;
+
+  perform public.finalizar_asignacion(p_paralelo_id, p_hemisemestre_id);
+
+  update public.grupo_temas
+     set coevaluacion_habilitada = false
+   where hemisemestre_id = p_hemisemestre_id
+     and grupo_id in (
+       select id from public.grupos where paralelo_id = p_paralelo_id
+     );
+
+  insert into public.configuracion_autoevaluacion (
+    paralelo_id, hemisemestre_id, habilitada, actualizado_en
+  )
+  values (p_paralelo_id, p_hemisemestre_id, false, now())
+  on conflict (paralelo_id, hemisemestre_id)
+  do update set habilitada = false, actualizado_en = now();
+end;
+$$;
+
+revoke all on function public.finalizar_hemisemestre(uuid, uuid) from public;
+grant execute on function public.finalizar_hemisemestre(uuid, uuid) to authenticated;
 
 do $$
 begin

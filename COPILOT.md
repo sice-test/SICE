@@ -34,6 +34,9 @@ SICE/
 │       │   ├── Calificar.jsx
 │       │   └── Admin/
 │       │       ├── index.jsx
+│       │       ├── Inicio.jsx
+│       │       ├── CrearMateriaParalelo.jsx
+│       │       ├── FinalizarHemisemestre.jsx
 │       │       ├── StepParalelo.jsx
 │       │       ├── StepEstudiantes.jsx
 │       │       └── StepGrupos.jsx
@@ -75,6 +78,9 @@ pnpm deploy
 ### Router
 Se usa `HashRouter` (no `BrowserRouter`) porque GitHub Pages no soporta
 rutas sin hash en SPAs. Todas las rutas funcionan con `/#/ruta`.
+Administración usa rutas hijas para su inicio y cada función:
+`/profesor/admin/crear-materia-paralelo` y
+`/profesor/admin/finalizar-hemisemestre`.
 
 ### Contexto entre páginas
 El `Shell.jsx` carga el contexto activo (paralelo, hemisemestres) y lo pasa
@@ -86,8 +92,8 @@ const { contexto, hemisemestreActivo, hemisemestres, recargarContexto } = useOut
 ```
 
 - `contexto` — `{ paraleloId, codigo, materiaNombre, periodoNombre, etiqueta, grupoId?, rolGrupo?, lider? }`
-- `hemisemestreActivo` — `{ id, nombre, orden }` — el seleccionado en los tabs del sidebar
-- `hemisemestres` — `[{ id, nombre, orden }]` — los 2 del paralelo activo
+- `hemisemestreActivo` — `{ id, nombre, orden, estado_asignacion }` — el seleccionado en los tabs del sidebar
+- `hemisemestres` — `[{ id, nombre, orden, estado_asignacion }]` — los 2 del paralelo activo
 - `recargarContexto` — función para forzar recarga del sidebar (ej. tras crear un paralelo)
 
 ### Navegación con estado
@@ -139,8 +145,12 @@ Todos los componentes reutilizables están en `src/components/ui/index.jsx`:
 
 ## Orden de ejecución de SQL en Supabase Studio
 
-1. `supabase/schema.sql`
-2. `supabase/seed_materias.sql`
-3. `supabase/seed_rubricas.sql`
+1. `schemas/schema.sql`
+2. `schemas/seed_materias.sql`
+3. `schemas/seed_rubricas.sql`
+
+Administración ofrece funciones independientes; `CrearMateriaParalelo.jsx`
+contiene el flujo guiado de pasos. Para una base ya instalada, ejecutar
+`supabase/migrations/migracion_finalizar_hemisemestre.sql`.
 
 Ejecutar en ese orden, cada uno en una sola pasada en el SQL Editor.

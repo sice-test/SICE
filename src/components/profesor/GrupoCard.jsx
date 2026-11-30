@@ -12,6 +12,7 @@ export default function GrupoCard({
   onCalificar,
   onVerAutoevaluacion,
   onToggleCheck,
+  disabledCoevaluacion = false,
   onToggleBloqueo,
   bloqueoEnCurso,
   esModificado
@@ -41,6 +42,7 @@ export default function GrupoCard({
             type="checkbox"
             checked={Boolean(grupo.coevaluacionHabilitada)}
             onChange={e => onToggleCheck(grupo.id, e.target.checked)}
+            disabled={disabledCoevaluacion}
             className="accent-sice-green w-3.5 h-3.5 rounded cursor-pointer"
           />
           <span>

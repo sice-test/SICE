@@ -99,7 +99,7 @@ export async function eliminarParalelo(paraleloId) {
 export async function obtenerHemisemestres(paraleloId) {
   const { data, error } = await supabase
     .from('hemisemestres')
-    .select('id, nombre, orden')
+    .select('id, nombre, orden, estado_asignacion')
     .eq('paralelo_id', paraleloId)
     .order('orden')
   if (error) throw error
@@ -108,11 +108,12 @@ export async function obtenerHemisemestres(paraleloId) {
 
 // ---- Grupos ----
 
-export async function obtenerEstadoAsignacion(paraleloId) {
+export async function obtenerEstadoAsignacion(paraleloId, hemisemestreId) {
   const { data, error } = await supabase
-    .from('paralelos')
+    .from('hemisemestres')
     .select('estado_asignacion')
-    .eq('id', paraleloId)
+    .eq('paralelo_id', paraleloId)
+    .eq('id', hemisemestreId)
     .single()
   if (error) throw error
   return data.estado_asignacion
@@ -136,16 +137,26 @@ export async function asignarEstudianteGrupo({
   if (error) throw error
 }
 
-export async function finalizarAsignacion(paraleloId) {
+export async function finalizarAsignacion(paraleloId, hemisemestreId) {
   const { error } = await supabase.rpc('finalizar_asignacion', {
-    p_paralelo_id: paraleloId
+    p_paralelo_id: paraleloId,
+    p_hemisemestre_id: hemisemestreId
   })
   if (error) throw error
 }
 
-export async function reabrirAsignacion(paraleloId) {
+export async function reabrirAsignacion(paraleloId, hemisemestreId) {
   const { error } = await supabase.rpc('reabrir_asignacion', {
-    p_paralelo_id: paraleloId
+    p_paralelo_id: paraleloId,
+    p_hemisemestre_id: hemisemestreId
+  })
+  if (error) throw error
+}
+
+export async function finalizarHemisemestre(paraleloId, hemisemestreId) {
+  const { error } = await supabase.rpc('finalizar_hemisemestre', {
+    p_paralelo_id: paraleloId,
+    p_hemisemestre_id: hemisemestreId
   })
   if (error) throw error
 }

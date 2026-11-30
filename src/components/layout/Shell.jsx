@@ -173,9 +173,10 @@ export default function Shell() {
       ...contexto,
       grupoId: membresia?.grupoId ?? null,
       rolGrupo: membresia?.rolGrupo ?? null,
-      lider: membresia?.lider ?? false
+      lider: membresia?.lider ?? false,
+      estadoAsignacion: hemisemestreActivo?.estado_asignacion ?? 'abierta'
     }
-  }, [esStaff, contexto, hemisemestreActivo?.id])
+  }, [esStaff, contexto, hemisemestreActivo])
 
   const rolTexto = esStaff
     ? 'Profesor'
