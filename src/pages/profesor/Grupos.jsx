@@ -388,7 +388,13 @@ export default function Grupos() {
     }
   }
 
-  if (cargando) return <LoadingSkeleton variant="grupos" />
+  if (cargando)
+    return (
+      <LoadingSkeleton
+        variant="grupos"
+        asignacionAutonoma={usaAsignacionAutonoma}
+      />
+    )
   if (error && grupos.length === 0) return <Aviso variant="red">{error}</Aviso>
   if (!contexto)
     return (

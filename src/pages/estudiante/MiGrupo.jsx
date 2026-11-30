@@ -155,7 +155,15 @@ export default function MiGrupo() {
     }))
   }
 
-  if (cargando) return <LoadingSkeleton variant="mi-grupo" />
+  if (cargando)
+    return (
+      <LoadingSkeleton
+        variant="mi-grupo"
+        conAsignacion={Boolean(contexto?.grupoId)}
+        abierta={abierta}
+        conAplicarAmbos={abierta && Boolean(otroHemi) && puedeAplicarAmbos}
+      />
+    )
   if (error && grupos.length === 0) return <Aviso variant="red">{error}</Aviso>
   if (!contexto)
     return (

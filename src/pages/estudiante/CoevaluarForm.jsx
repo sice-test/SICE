@@ -119,7 +119,13 @@ export default function CoevaluarForm() {
     }
   }
 
-  if (cargando) return <LoadingSkeleton variant="coevaluar-form" />
+  if (cargando)
+    return (
+      <LoadingSkeleton
+        variant="coevaluar-form"
+        roles={miembros.map(m => m.rolGrupo)}
+      />
+    )
 
   return (
     <div>

@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useRef } from 'react'
-import { Outlet, NavLink, useNavigate } from 'react-router-dom'
+import { Outlet, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext.jsx'
 import {
   cerrarSesion,
@@ -21,7 +21,7 @@ import AssessmentIcon from '@mui/icons-material/Assessment'
 import AccountCircleIcon from '@mui/icons-material/AccountCircle'
 import LogoutIcon from '@mui/icons-material/Logout'
 import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined'
-import { LoadingSkeleton, ThemeToggle } from '../ui/index.jsx'
+import { RutaSkeleton, ThemeToggle } from '../ui/index.jsx'
 
 // El Shell expone el contexto activo y el hemisemestre activo
 // a las páginas hijas a través de props pasadas por Outlet context.
@@ -32,6 +32,7 @@ const CLAVE_HEMI_ACTIVO = 'sice-hemi-activo'
 export default function Shell() {
   const { perfil } = useAuth()
   const navigate = useNavigate()
+  const location = useLocation()
   const esStaff = perfil && ['profesor', 'admin'].includes(perfil.rol_sistema)
 
   const [navAbierta, setNavAbierta] = useState(false)
@@ -364,7 +365,7 @@ export default function Shell() {
         {/* ---- Contenido ---- */}
         <main className="flex-1 min-w-0 md:ml-64 px-5 py-8 md:px-10 max-w-6xl page-enter">
           {cargando ? (
-            <LoadingSkeleton />
+            <RutaSkeleton location={location} esStaff={esStaff} />
           ) : (
             <Outlet
               context={{

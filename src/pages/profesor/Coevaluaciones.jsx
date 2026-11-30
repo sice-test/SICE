@@ -65,7 +65,7 @@ export default function Coevaluaciones() {
     }
   }
 
-  if (cargando) return <LoadingSkeleton variant="estudiantes" />
+  if (cargando) return <LoadingSkeleton variant="coevaluaciones" />
   if (!contexto) {
     return (
       <Aviso>

@@ -19,13 +19,17 @@ export default function TarjetaAsignacionGrupo({
         {grupo.miembros.map(m => (
           <li
             key={m.usuarioId}
-            className="flex items-center gap-2 bg-surface rounded-sm px-3 py-2"
+            className="flex flex-wrap items-center gap-2 bg-surface rounded-sm px-3 py-2"
           >
-            <span className="flex-1 text-sm">{m.nombre}</span>
-            <Badge variant={m.rolGrupo === 'evaluador' ? 'ok' : 'info'}>
-              {m.rolGrupo === 'evaluador' ? 'Evaluador' : 'Expositor'}
-            </Badge>
-            {m.lider && <Badge variant="pending">Líder</Badge>}
+            <span className="flex-1 min-w-[140px] text-sm break-words">
+              {m.nombre}
+            </span>
+            <div className="ml-auto flex flex-wrap items-center gap-2">
+              <Badge variant={m.rolGrupo === 'evaluador' ? 'ok' : 'info'}>
+                {m.rolGrupo === 'evaluador' ? 'Evaluador' : 'Expositor'}
+              </Badge>
+              {m.lider && <Badge variant="pending">Líder</Badge>}
+            </div>
           </li>
         ))}
         {grupo.miembros.length === 0 && (

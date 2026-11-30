@@ -64,7 +64,8 @@ export default function Autoevaluacion() {
     }
   }
 
-  if (cargando) return <LoadingSkeleton variant="calificar" />
+  if (cargando)
+    return <LoadingSkeleton variant="autoevaluacion" rol={state?.rolGrupo} />
   if (error) return <Aviso variant="red">{error}</Aviso>
 
   return (

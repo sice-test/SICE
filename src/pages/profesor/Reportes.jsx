@@ -6,7 +6,6 @@ import { obtenerRubrica, puntajeMaximo } from '../../lib/rubricas.js'
 import {
   Aviso,
   Button,
-  LoadingSkeleton,
   Panel,
   Select,
   Spinner
@@ -27,7 +26,6 @@ export default function Reportes() {
   const [tipo, setTipo] = useState('ambos')
   const [procesando, setProcesando] = useState(false)
   const [tipoProcesamiento, setTipoProcesamiento] = useState(null)
-  const [cargando, setCargando] = useState(false)
   const [error, setError] = useState('')
   const [advertencia, setAdvertencia] = useState('')
 
@@ -137,31 +135,24 @@ export default function Reportes() {
   }
 
   async function cargarRubricas() {
-    setCargando(true)
-    try {
-      const [docExpositor, docEvaluador, coevExpositor, coevEvaluador] =
-        await Promise.all([
-          obtenerRubrica('CALIF_EXPOSITOR'),
-          obtenerRubrica('CALIF_EVALUADOR'),
-          obtenerRubrica('COEVAL_EXPOSITOR'),
-          obtenerRubrica('COEVAL_EVALUADOR')
-        ])
-      return {
-        docExpositor,
-        docEvaluador,
-        docExpositorMax: puntajeMaximo(docExpositor),
-        docEvaluadorMax: puntajeMaximo(docEvaluador),
-        coevExpositor,
-        coevEvaluador,
-        coevExpositorMax: puntajeMaximo(coevExpositor),
-        coevEvaluadorMax: puntajeMaximo(coevEvaluador)
-      }
-    } finally {
-      setCargando(false)
+    const [docExpositor, docEvaluador, coevExpositor, coevEvaluador] =
+      await Promise.all([
+        obtenerRubrica('CALIF_EXPOSITOR'),
+        obtenerRubrica('CALIF_EVALUADOR'),
+        obtenerRubrica('COEVAL_EXPOSITOR'),
+        obtenerRubrica('COEVAL_EVALUADOR')
+      ])
+    return {
+      docExpositor,
+      docEvaluador,
+      docExpositorMax: puntajeMaximo(docExpositor),
+      docEvaluadorMax: puntajeMaximo(docEvaluador),
+      coevExpositor,
+      coevEvaluador,
+      coevExpositorMax: puntajeMaximo(coevExpositor),
+      coevEvaluadorMax: puntajeMaximo(coevEvaluador)
     }
   }
-
-  if (cargando) return <LoadingSkeleton variant="reportes" />
 
   return (
     <div>

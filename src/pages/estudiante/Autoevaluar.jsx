@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext.jsx'
 import {
@@ -36,6 +36,14 @@ export default function Autoevaluar() {
   const [error, setError] = useState('')
   const [exito, setExito] = useState(false)
   const [editando, setEditando] = useState(false)
+  const cargarVersionRef = useRef(0)
+  // Contadores para que las recargas silenciosas no pisen lo que el
+  // estudiante marcó sin guardar ni lo que acaba de guardar.
+  const edicionRef = useRef(0)
+  const edicionGuardadaRef = useRef(0)
+  const guardadosRef = useRef(0)
+  const hemisemestreIdRef = useRef(null)
+  hemisemestreIdRef.current = hemisemestreActivo?.id
 
   const tipos =
     contexto?.rolGrupo === 'evaluador' ? TIPOS_EVALUADOR : TIPOS_EXPOSITOR
@@ -91,9 +99,15 @@ export default function Autoevaluar() {
     onChange: ({ silent } = {}) => cargar(silent)
   })
 
-  async function cargar() {
-    setCargando(true)
-    setError('')
+  async function cargar(silenciosa = false) {
+    const version = ++cargarVersionRef.current
+    const guardadosAlIniciar = guardadosRef.current
+    if (!silenciosa) {
+      setCargando(true)
+      setError('')
+      setEditando(false)
+      edicionGuardadaRef.current = edicionRef.current
+    }
     try {
       const rs = await Promise.all(tipos.map(obtenerRubrica))
       const [estado, respuestas] = await Promise.all([
@@ -104,23 +118,31 @@ export default function Autoevaluar() {
           rs.map(r => r.id)
         )
       ])
+      if (version !== cargarVersionRef.current) return
+      setRubricas(rs)
+      setHabilitada(estado)
+      // Se guardó mientras se consultaba: estas respuestas ya son viejas.
+      if (silenciosa && guardadosAlIniciar !== guardadosRef.current) return
+
       const guardadas = Object.fromEntries(
         respuestas.map(r => [
           r.rubrica_id,
           new Map(Object.entries(r.respuestas ?? {}))
         ])
       )
-      setRubricas(rs)
-      setHabilitada(estado)
-      setSelecciones(guardadas)
       setSeleccionesGuardadas(guardadas)
+      if (silenciosa && edicionRef.current !== edicionGuardadaRef.current)
+        return
+
+      setSelecciones(guardadas)
       setExito(respuestas.length === rs.length)
-      setEditando(false)
     } catch (e) {
-      setError(e.message)
-      notificar.error(e)
+      if (version === cargarVersionRef.current) {
+        setError(e.message)
+        notificar.error(e)
+      }
     } finally {
-      setCargando(false)
+      if (version === cargarVersionRef.current) setCargando(false)
     }
   }
 
@@ -131,18 +153,23 @@ export default function Autoevaluar() {
       notificar.aviso(mensaje)
       return
     }
+    const hemisemestreId = hemisemestreActivo.id
+    const edicionEnviada = edicionRef.current
     setGuardando(true)
     setError('')
     setExito(false)
     try {
-      await guardarAutoevaluaciones(
-        perfil.id,
-        hemisemestreActivo.id,
-        evaluaciones
-      )
-      setExito(true)
+      await guardarAutoevaluaciones(perfil.id, hemisemestreId, evaluaciones)
       notificar.exito('Tu autoevaluación fue guardada correctamente.')
-      setEditando(false)
+      // Cambió de hemisemestre mientras se guardaba: ya no es esta pantalla.
+      if (hemisemestreIdRef.current !== hemisemestreId) return
+      guardadosRef.current++
+      edicionGuardadaRef.current = edicionEnviada
+      // Si siguió marcando mientras se guardaba, continúa en edición.
+      if (edicionRef.current === edicionEnviada) {
+        setExito(true)
+        setEditando(false)
+      }
       setSeleccionesGuardadas(
         Object.fromEntries(
           evaluaciones.map(e => [
@@ -163,12 +190,14 @@ export default function Autoevaluar() {
 
   function cancelarEdicion() {
     setSelecciones(seleccionesGuardadas)
+    edicionGuardadaRef.current = edicionRef.current
     setEditando(false)
     setExito(true)
     setError('')
   }
 
-  if (cargando) return <LoadingSkeleton variant="coevaluar-form" />
+  if (cargando)
+    return <LoadingSkeleton variant="autoevaluar" rol={contexto?.rolGrupo} />
   if (!contexto)
     return <Aviso>No tienes un paralelo activo para autoevaluarte.</Aviso>
 
@@ -226,6 +255,7 @@ export default function Autoevaluar() {
             onCambio={(criterioId, opcionId) => {
               const actual = new Map(selecciones[rubrica.id] ?? [])
               actual.set(criterioId, opcionId)
+              edicionRef.current++
               setSelecciones(prev => ({ ...prev, [rubrica.id]: actual }))
               setExito(false)
               setEditando(true)

@@ -188,7 +188,8 @@ export default function Notas() {
     }
   }
 
-  if (cargando) return <LoadingSkeleton variant="notas" />
+  if (cargando)
+    return <LoadingSkeleton variant="notas" cantidad={hemisemestres.length} />
   if (error) return <Aviso variant="red">{error}</Aviso>
 
   return (
