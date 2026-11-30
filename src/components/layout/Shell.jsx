@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import { Outlet, NavLink, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext.jsx'
 import {
@@ -40,6 +40,7 @@ export default function Shell() {
   const [hemisemestres, setHemisemestres] = useState([])
   const [hemisemestreActivo, setHemisemestreActivo] = useState(null)
   const [cargando, setCargando] = useState(true)
+  const solicitudCambioParalelo = useRef(0)
 
   // Carga inicial
   useEffect(() => {
@@ -81,8 +82,14 @@ export default function Shell() {
     }
   }
 
-  async function cargarHemisemestres(paraleloId) {
+  async function cargarHemisemestres(paraleloId, solicitud = null) {
     const hs = await obtenerHemisemestres(paraleloId)
+    if (
+      solicitud !== null &&
+      solicitud !== solicitudCambioParalelo.current
+    ) {
+      return
+    }
     setHemisemestres(hs)
 
     const idGuardado = localStorage.getItem(
@@ -99,12 +106,15 @@ export default function Shell() {
   async function cambiarParalelo(paraleloId) {
     const ctx = paralelos.find(p => p.paraleloId === paraleloId)
     if (!ctx) return
+    const solicitud = ++solicitudCambioParalelo.current
     localStorage.setItem(
       `${CLAVE_PARALELO_ACTIVO}-${perfil.id}`,
       ctx.paraleloId
     )
+    setHemisemestreActivo(null)
+    setHemisemestres([])
     setContexto(ctx)
-    await cargarHemisemestres(paraleloId)
+    await cargarHemisemestres(paraleloId, solicitud)
     // navigate('/profesor/grupos')
   }
 
