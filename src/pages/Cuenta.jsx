@@ -13,6 +13,8 @@ import {
 } from '../components/ui/index.jsx'
 import LockIcon from '@mui/icons-material/Lock'
 import CheckCircleIcon from '@mui/icons-material/CheckCircle'
+import VisibilityIcon from '@mui/icons-material/Visibility'
+import VisibilityOffIcon from '@mui/icons-material/VisibilityOff'
 
 const PASSWORD_MINIMA = 8
 
@@ -21,6 +23,9 @@ export default function Cuenta() {
   const [passwordActual, setPasswordActual] = useState('')
   const [passwordNueva, setPasswordNueva] = useState('')
   const [confirmacion, setConfirmacion] = useState('')
+  const [mostrarPasswordActual, setMostrarPasswordActual] = useState(false)
+  const [mostrarPasswordNueva, setMostrarPasswordNueva] = useState(false)
+  const [mostrarConfirmacion, setMostrarConfirmacion] = useState(false)
   const [procesando, setProcesando] = useState(false)
   const [error, setError] = useState('')
   const [exito, setExito] = useState(false)
@@ -96,36 +101,108 @@ export default function Cuenta() {
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           <Campo label="Contraseña actual">
-            <Input
-              type="password"
-              value={passwordActual}
-              onChange={e => setPasswordActual(e.target.value)}
-              autoComplete="current-password"
-              required
-            />
+            <div className="relative">
+              <Input
+                type={mostrarPasswordActual ? 'text' : 'password'}
+                value={passwordActual}
+                onChange={e => setPasswordActual(e.target.value)}
+                autoComplete="current-password"
+                className="pr-12"
+                required
+              />
+              <button
+                type="button"
+                onClick={() => setMostrarPasswordActual(valor => !valor)}
+                aria-label={
+                  mostrarPasswordActual
+                    ? 'Ocultar contraseña'
+                    : 'Mostrar contraseña'
+                }
+                title={
+                  mostrarPasswordActual
+                    ? 'Ocultar contraseña'
+                    : 'Mostrar contraseña'
+                }
+                className="absolute right-1.5 top-1/2 -translate-y-1/2 h-9 w-9 p-0 inline-flex items-center justify-center rounded-sm border border-transparent bg-transparent"
+              >
+                {mostrarPasswordActual ? (
+                  <VisibilityOffIcon className="w-5 h-5" />
+                ) : (
+                  <VisibilityIcon className="w-5 h-5" />
+                )}
+              </button>
+            </div>
           </Campo>
           <Campo
             label="Nueva contraseña"
             hint={`Mínimo ${PASSWORD_MINIMA} caracteres.`}
           >
-            <Input
-              type="password"
-              value={passwordNueva}
-              onChange={e => setPasswordNueva(e.target.value)}
-              autoComplete="new-password"
-              minLength={PASSWORD_MINIMA}
-              required
-            />
+            <div className="relative">
+              <Input
+                type={mostrarPasswordNueva ? 'text' : 'password'}
+                value={passwordNueva}
+                onChange={e => setPasswordNueva(e.target.value)}
+                autoComplete="new-password"
+                minLength={PASSWORD_MINIMA}
+                className="pr-12"
+                required
+              />
+              <button
+                type="button"
+                onClick={() => setMostrarPasswordNueva(valor => !valor)}
+                aria-label={
+                  mostrarPasswordNueva
+                    ? 'Ocultar contraseña'
+                    : 'Mostrar contraseña'
+                }
+                title={
+                  mostrarPasswordNueva
+                    ? 'Ocultar contraseña'
+                    : 'Mostrar contraseña'
+                }
+                className="absolute right-1.5 top-1/2 -translate-y-1/2 h-9 w-9 p-0 inline-flex items-center justify-center rounded-sm border border-transparent bg-transparent"
+              >
+                {mostrarPasswordNueva ? (
+                  <VisibilityOffIcon className="w-5 h-5" />
+                ) : (
+                  <VisibilityIcon className="w-5 h-5" />
+                )}
+              </button>
+            </div>
           </Campo>
           <Campo label="Confirmar nueva contraseña">
-            <Input
-              type="password"
-              value={confirmacion}
-              onChange={e => setConfirmacion(e.target.value)}
-              autoComplete="new-password"
-              minLength={PASSWORD_MINIMA}
-              required
-            />
+            <div className="relative">
+              <Input
+                type={mostrarConfirmacion ? 'text' : 'password'}
+                value={confirmacion}
+                onChange={e => setConfirmacion(e.target.value)}
+                autoComplete="new-password"
+                minLength={PASSWORD_MINIMA}
+                className="pr-12"
+                required
+              />
+              <button
+                type="button"
+                onClick={() => setMostrarConfirmacion(valor => !valor)}
+                aria-label={
+                  mostrarConfirmacion
+                    ? 'Ocultar contraseña'
+                    : 'Mostrar contraseña'
+                }
+                title={
+                  mostrarConfirmacion
+                    ? 'Ocultar contraseña'
+                    : 'Mostrar contraseña'
+                }
+                className="absolute right-1.5 top-1/2 -translate-y-1/2 h-9 w-9 p-0 inline-flex items-center justify-center rounded-sm border border-transparent bg-transparent"
+              >
+                {mostrarConfirmacion ? (
+                  <VisibilityOffIcon className="w-5 h-5" />
+                ) : (
+                  <VisibilityIcon className="w-5 h-5" />
+                )}
+              </button>
+            </div>
           </Campo>
           <div className="flex justify-end pt-2">
             <Button type="submit" disabled={procesando}>
