@@ -936,6 +936,19 @@ export async function obtenerCalificacionDocente(
   return data
 }
 
+export async function obtenerCalificacionesDocente(estudianteId, hemisemestreId) {
+  const { data, error } = await supabase
+    .from('calificaciones_docente')
+    .select(
+      'id, respuestas, puntaje, comentario, actualizado_en, rubrica_id, rubricas(tipo, nombre)'
+    )
+    .eq('estudiante_id', estudianteId)
+    .eq('hemisemestre_id', hemisemestreId)
+    .order('actualizado_en', { ascending: false })
+  if (error) throw error
+  return data
+}
+
 export async function guardarCalificacionDocente({
   profesorId,
   estudianteId,
@@ -963,7 +976,7 @@ export async function guardarCalificacionDocente({
   if (error) throw error
 }
 
-// Mapa usuarioId → { puntaje, rubrica_id } para pintar la lista de grupos.
+// Mapa usuarioId → calificaciones, ordenadas de más reciente a más antigua.
 export async function obtenerMapaCalificacionesDocente(
   estudianteIds,
   hemisemestreId
@@ -972,11 +985,18 @@ export async function obtenerMapaCalificacionesDocente(
   if (estudianteIds.length === 0) return mapa
   const { data, error } = await supabase
     .from('calificaciones_docente')
-    .select('estudiante_id, puntaje, rubrica_id')
+    .select(
+      'estudiante_id, puntaje, rubrica_id, actualizado_en, rubricas(tipo, nombre, rubrica_categorias(rubrica_criterios(rubrica_opciones(puntos))))'
+    )
     .eq('hemisemestre_id', hemisemestreId)
     .in('estudiante_id', estudianteIds)
+    .order('actualizado_en', { ascending: false })
   if (error) throw error
-  data.forEach(row => mapa.set(row.estudiante_id, row))
+  data.forEach(row => {
+    const calificaciones = mapa.get(row.estudiante_id) ?? []
+    calificaciones.push(row)
+    mapa.set(row.estudiante_id, calificaciones)
+  })
   return mapa
 }
 
@@ -986,16 +1006,20 @@ export async function obtenerPendientesDocente(grupos, hemisemestreId) {
 
   const { data: calificados, error } = await supabase
     .from('calificaciones_docente')
-    .select('estudiante_id')
+    .select('estudiante_id, rubricas(tipo)')
     .eq('hemisemestre_id', hemisemestreId)
     .in('estudiante_id', estudianteIds)
   if (error) throw error
 
-  const yaCalificados = new Set(calificados.map(c => c.estudiante_id))
+  const rolesCalificados = new Set(
+    calificados.map(c => `${c.estudiante_id}:${c.rubricas?.tipo}`)
+  )
   const pendientes = []
   grupos.forEach(g =>
     g.miembros.forEach(m => {
-      if (!yaCalificados.has(m.usuarioId))
+      const tipoRubricaActual =
+        m.rolGrupo === 'evaluador' ? 'CALIF_EVALUADOR' : 'CALIF_EXPOSITOR'
+      if (!rolesCalificados.has(`${m.usuarioId}:${tipoRubricaActual}`))
         pendientes.push({ ...m, grupoNumero: g.numero, grupoId: g.id })
     })
   )
@@ -1004,6 +1028,23 @@ export async function obtenerPendientesDocente(grupos, hemisemestreId) {
 
 // Redondea a 1 decimal (evita errores de coma flotante al sumar).
 const redondear1 = valor => Math.round(valor * 10) / 10
+
+function puntajeMaximoRubricaRelacion(rubrica) {
+  return (rubrica?.rubrica_categorias ?? []).reduce(
+    (total, categoria) =>
+      total +
+      categoria.rubrica_criterios.reduce(
+        (subtotal, criterio) =>
+          subtotal +
+          Math.max(
+            ...criterio.rubrica_opciones.map(opcion => Number(opcion.puntos)),
+            0
+          ),
+        0
+      ),
+    0
+  )
+}
 
 export async function obtenerReporteNotasHemisemestre(
   paraleloId,
@@ -1046,20 +1087,26 @@ export async function obtenerReporteNotasHemisemestre(
     const esperadas = totalEstudiantes - grupo.miembros.length
     grupo.miembros.forEach(estudiante => {
       const esEvaluador = estudiante.rolGrupo === 'evaluador'
-      const calificacion = mapaCalificaciones.get(estudiante.usuarioId)
-      const maxDoc = esEvaluador
+      const calificaciones =
+        mapaCalificaciones.get(estudiante.usuarioId) ?? []
+      const maxDocActual = esEvaluador
         ? rubricas.docEvaluadorMax
         : rubricas.docExpositorMax
-      const rubricaDocente = esEvaluador
-        ? rubricas.docEvaluador.id
-        : rubricas.docExpositor.id
+      const tipoRubricaDocente = esEvaluador
+        ? 'CALIF_EVALUADOR'
+        : 'CALIF_EXPOSITOR'
+      const calificacionValida =
+        calificaciones.find(
+          fila => fila.rubricas?.tipo === tipoRubricaDocente
+        ) ?? calificaciones[0]
+      const maxDoc =
+        puntajeMaximoRubricaRelacion(calificacionValida?.rubricas) ||
+        maxDocActual
       const maxCoev = esEvaluador
         ? rubricas.coevEvaluadorMax
         : rubricas.coevExpositorMax
       const promedio = promediosPorEstudiante.get(estudiante.usuarioId)
       const bloqueado = estudiante.coevaluacionBloqueada
-      const calificacionValida =
-        calificacion?.rubrica_id === rubricaDocente ? calificacion : null
       const docente = calificacionValida
         ? redondear1((Number(calificacionValida.puntaje) / maxDoc) * 70)
         : null
@@ -1216,19 +1263,22 @@ export async function yaCoevaluoGrupo(
   return estudianteIds.every(id => evaluados.has(id))
 }
 
-// Integrantes ya coevaluados por un evaluador en un hemisemestre.
-// Devuelve Map grupoId → Set(estudianteEvaluadoId).
+// Integrantes y roles ya coevaluados por un evaluador en un hemisemestre.
+// Devuelve Map grupoId → Map(estudianteId → Set(tipo de rúbrica)).
 export async function obtenerEvaluadosPorGrupo(evaluadorId, hemisemestreId) {
   const { data, error } = await supabase
     .from('coevaluaciones')
-    .select('grupo_evaluado_id, estudiante_evaluado_id')
+    .select('grupo_evaluado_id, estudiante_evaluado_id, rubricas(tipo)')
     .eq('evaluador_id', evaluadorId)
     .eq('hemisemestre_id', hemisemestreId)
   if (error) throw error
   const mapa = new Map()
   ;(data ?? []).forEach(fila => {
-    const evaluados = mapa.get(fila.grupo_evaluado_id) ?? new Set()
-    evaluados.add(fila.estudiante_evaluado_id)
+    const evaluados = mapa.get(fila.grupo_evaluado_id) ?? new Map()
+    const tiposRubrica =
+      evaluados.get(fila.estudiante_evaluado_id) ?? new Set()
+    if (fila.rubricas?.tipo) tiposRubrica.add(fila.rubricas.tipo)
+    evaluados.set(fila.estudiante_evaluado_id, tiposRubrica)
     mapa.set(fila.grupo_evaluado_id, evaluados)
   })
   return mapa

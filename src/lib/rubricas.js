@@ -2,23 +2,34 @@ import { supabase } from './supabase.js'
 
 const cache = {}
 
+const seleccionRubrica = `
+  id, tipo, nombre, nota_especial,
+  rubrica_categorias (
+    id, nombre, orden,
+    rubrica_criterios (
+      id, nombre, observacion, orden,
+      rubrica_opciones ( id, etiqueta, puntos, orden )
+    )
+  )
+`
+
+function ordenarRubrica(rubrica) {
+  rubrica.rubrica_categorias.sort((a, b) => a.orden - b.orden)
+  rubrica.rubrica_categorias.forEach(cat => {
+    cat.rubrica_criterios.sort((a, b) => a.orden - b.orden)
+    cat.rubrica_criterios.forEach(crit => {
+      crit.rubrica_opciones.sort((a, b) => a.orden - b.orden)
+    })
+  })
+  return rubrica
+}
+
 export async function obtenerRubrica(tipo) {
   if (cache[tipo]) return cache[tipo]
 
   const { data, error } = await supabase
     .from('rubricas')
-    .select(
-      `
-      id, tipo, nombre, nota_especial,
-      rubrica_categorias (
-        id, nombre, orden,
-        rubrica_criterios (
-          id, nombre, observacion, orden,
-          rubrica_opciones ( id, etiqueta, puntos, orden )
-        )
-      )
-    `
-    )
+    .select(seleccionRubrica)
     .eq('tipo', tipo)
     .eq('activa', true)
     .order('version', { ascending: false })
@@ -28,16 +39,24 @@ export async function obtenerRubrica(tipo) {
   if (error) throw error
   if (!data) throw new Error('No hay rúbrica activa para el tipo ' + tipo)
 
-  data.rubrica_categorias.sort((a, b) => a.orden - b.orden)
-  data.rubrica_categorias.forEach(cat => {
-    cat.rubrica_criterios.sort((a, b) => a.orden - b.orden)
-    cat.rubrica_criterios.forEach(crit => {
-      crit.rubrica_opciones.sort((a, b) => a.orden - b.orden)
-    })
-  })
+  cache[tipo] = ordenarRubrica(data)
+  return cache[tipo]
+}
 
-  cache[tipo] = data
-  return data
+export async function obtenerRubricaPorId(id) {
+  if (cache[id]) return cache[id]
+
+  const { data, error } = await supabase
+    .from('rubricas')
+    .select(seleccionRubrica)
+    .eq('id', id)
+    .maybeSingle()
+
+  if (error) throw error
+  if (!data) throw new Error('No se encontró la rúbrica ' + id)
+
+  cache[id] = ordenarRubrica(data)
+  return cache[id]
 }
 
 export function puntajeMaximo(rubrica) {

@@ -63,8 +63,11 @@ export default function GrupoCard({
 
       <ul className="flex flex-col gap-2">
         {grupo.miembros.map(m => {
-          const calif = mapaCalif.get(m.usuarioId)
           const nota = mapaNotas.get(m.usuarioId)
+          const calif =
+            nota?.calificacionActual ??
+            nota?.calificacionOtroRol ??
+            mapaCalif.get(m.usuarioId)?.[0]
           const coevaluado = nota?.coevaluado === true
           const bloqueado = Boolean(m.coevaluacionBloqueada)
           const cambiandoBloqueo = Boolean(bloqueoEnCurso?.(m.usuarioId))
@@ -91,7 +94,11 @@ export default function GrupoCard({
 
               <div className="flex flex-wrap items-center gap-1.5">
                 {calif ? (
-                  <Badge variant="ok">{calif.puntaje} pts</Badge>
+                  <Badge variant={nota?.calificacionActual ? 'ok' : 'pending'}>
+                    {nota?.calificacionActual
+                      ? `${calif.puntaje} pts`
+                      : `Nota previa: ${calif.puntaje} pts`}
+                  </Badge>
                 ) : (
                   <Badge variant="pending">Pendiente</Badge>
                 )}
@@ -104,6 +111,18 @@ export default function GrupoCard({
                   coevaluado && <Badge variant="info">Coevaluado</Badge>
                 )}
               </div>
+
+              {/* {nota?.calificacionOtroRol && (
+                <p className="w-full text-xs text-sice-amber dark:text-amber-200">
+                  Ya fue calificado como{' '}
+                  {nota.calificacionOtroRol.rubricas?.tipo ===
+                  'CALIF_EVALUADOR'
+                    ? 'Evaluador'
+                    : 'Expositor'}
+                  . La nota se conserva con su rúbrica original; una nueva
+                  calificación para este rol será independiente.
+                </p>
+              )} */}
 
               <div className="flex flex-wrap items-center gap-1.5 sm:ml-auto">
                 <Button

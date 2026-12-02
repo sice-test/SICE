@@ -46,19 +46,23 @@ export default function Coevaluar() {
         obtenerGruposConDetalle(contexto.paraleloId, hemisemestreActivo.id),
         obtenerEvaluadosPorGrupo(perfil.id, hemisemestreActivo.id)
       ])
-      // Solo se coevalúa a los integrantes no bloqueados por el docente; un
-      // grupo sin integrantes coevaluables no se muestra. `pendientes` son
-      // los integrantes que este estudiante aún no ha coevaluado (p. ej. uno
-      // que el docente desbloqueó después), para no repetir a los demás.
+      // Solo se coevalúa a los integrantes no bloqueados por el docente. Una
+      // evaluación cuenta como hecha para el rol/rúbrica actual del integrante.
       const otros = todos
         .filter(g => g.id !== contexto.grupoId)
         .map(g => {
           const miembros = miembrosCoevaluables(g)
-          const evaluados = evaluadosPorGrupo.get(g.id) ?? new Set()
+          const evaluados = evaluadosPorGrupo.get(g.id) ?? new Map()
           return {
             ...g,
             miembros,
-            pendientes: miembros.filter(m => !evaluados.has(m.usuarioId))
+            pendientes: miembros.filter(m => {
+              const tipoRubrica =
+                m.rolGrupo === 'evaluador'
+                  ? 'COEVAL_EVALUADOR'
+                  : 'COEVAL_EXPOSITOR'
+              return !evaluados.get(m.usuarioId)?.has(tipoRubrica)
+            })
           }
         })
         .filter(g => g.miembros.length > 0)

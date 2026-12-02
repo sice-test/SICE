@@ -8,6 +8,7 @@ import {
 } from '../../lib/rubricas.js'
 import {
   obtenerCalificacionDocente,
+  obtenerCalificacionesDocente,
   guardarCalificacionDocente
 } from '../../lib/data.js'
 import RubricaForm, { calcularPuntaje } from '../../components/evaluacion/RubricaForm.jsx'
@@ -48,6 +49,8 @@ export default function Calificar() {
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState('')
   const [exito, setExito] = useState(false)
+  const [calificacionRolAnterior, setCalificacionRolAnterior] =
+    useState(null)
 
   // Nombre del estudiante — lo recuperamos del state o lo mostramos como ID
   const nombreEstudiante = state?.nombreEstudiante ?? estudianteId
@@ -64,6 +67,7 @@ export default function Calificar() {
   async function cargar() {
     setCargando(true)
     setError('')
+    setCalificacionRolAnterior(null)
     try {
       const tipo =
         rolGrupo === 'evaluador' ? 'CALIF_EVALUADOR' : 'CALIF_EXPOSITOR'
@@ -75,6 +79,20 @@ export default function Calificar() {
         hemisemestreId,
         r.id
       )
+      const calificaciones = await obtenerCalificacionesDocente(
+        estudianteId,
+        hemisemestreId
+      )
+      for (const calificacion of calificaciones) {
+        if (calificacion.rubrica_id === r.id) continue
+        if (calificacion.rubricas?.tipo !== r.tipo) {
+          setCalificacionRolAnterior({
+            ...calificacion,
+            tipo: calificacion.rubricas?.tipo
+          })
+          break
+        }
+      }
       if (existente) {
         // Reconstruir el Map desde el JSONB { criterioId: opcionId }
         const m = new Map(Object.entries(existente.respuestas))
@@ -156,6 +174,17 @@ export default function Calificar() {
       {/* {rubrica?.nota_especial && <Aviso>{rubrica.nota_especial}</Aviso>} */}
 
       {error && <Aviso variant="red">{error}</Aviso>}
+      {calificacionRolAnterior && (
+        <Aviso variant="amber">
+          Este estudiante ya fue calificado con el rol{' '}
+          {calificacionRolAnterior.tipo === 'CALIF_EVALUADOR'
+            ? 'Evaluador'
+            : 'Expositor'}{' '}
+          ({calificacionRolAnterior.puntaje} pts). Esa nota y su rúbrica se
+          conservarán; esta calificación se guardará por separado para el rol
+          actual.
+        </Aviso>
+      )}
       {exito && <Aviso variant="green">Calificación guardada.</Aviso>}
 
       <div className="bg-white dark:bg-slate-800 border border-black/[0.11] dark:border-white/10 rounded-DEFAULT shadow-card p-5 md:p-6">

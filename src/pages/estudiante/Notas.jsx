@@ -3,11 +3,15 @@ import { useOutletContext } from 'react-router-dom'
 import confetti from 'canvas-confetti'
 import { useAuth } from '../../context/AuthContext.jsx'
 import {
-  obtenerCalificacionDocente,
+  obtenerCalificacionesDocente,
   obtenerPromedioCoeval,
   obtenerBloqueosCoevaluacionEstudiante
 } from '../../lib/data.js'
-import { obtenerRubrica, puntajeMaximo } from '../../lib/rubricas.js'
+import {
+  obtenerRubrica,
+  obtenerRubricaPorId,
+  puntajeMaximo
+} from '../../lib/rubricas.js'
 import RubricaForm from '../../components/evaluacion/RubricaForm.jsx'
 import DetalleCalificacion from '../../components/shared/DetalleCalificacion.jsx'
 import {
@@ -123,13 +127,12 @@ export default function Notas() {
           // Grupo y rol pueden ser distintos en cada hemisemestre.
           const membresia = contexto.membresias?.[hs.id]
           const esEvaluador = membresia?.rolGrupo === 'evaluador'
-          const rubricaDoc = esEvaluador ? docEval : docExp
+          const rubricaEsperada = esEvaluador ? docEval : docExp
           const rubricaCoev = esEvaluador ? coevEval : coevExp
-          const maxDoc = puntajeMaximo(rubricaDoc)
           const maxCoev = puntajeMaximo(rubricaCoev)
 
-          const [califDoc, coeval] = await Promise.all([
-            obtenerCalificacionDocente(perfil.id, hs.id, rubricaDoc.id),
+          const [calificacionesDoc, coeval] = await Promise.all([
+            obtenerCalificacionesDocente(perfil.id, hs.id),
             membresia?.grupoId
               ? obtenerPromedioCoeval(
                   membresia.grupoId,
@@ -140,6 +143,19 @@ export default function Notas() {
               : null
           ])
 
+          const califDoc =
+            calificacionesDoc.find(
+              calificacion =>
+                calificacion.rubricas?.tipo === rubricaEsperada.tipo
+            ) ?? calificacionesDoc[0] ?? null
+          const rubricaDoc = califDoc
+            ? califDoc.rubrica_id === rubricaEsperada.id
+              ? rubricaEsperada
+              : await obtenerRubricaPorId(califDoc.rubrica_id)
+            : rubricaEsperada
+          const maxDoc = puntajeMaximo(rubricaDoc)
+          const calificacionRolAnterior =
+            Boolean(califDoc) && rubricaDoc.tipo !== rubricaEsperada.tipo
           const docSobre100 = califDoc
             ? (califDoc.puntaje / maxDoc) * 100
             : null
@@ -174,7 +190,8 @@ export default function Notas() {
             coevBloqueada,
             comentario: califDoc?.comentario ?? null,
             califDoc,
-            rubricaDoc
+            rubricaDoc,
+            calificacionRolAnterior
           }
         })
       )
@@ -221,7 +238,8 @@ export default function Notas() {
           coevBloqueada,
           comentario,
           califDoc,
-          rubricaDoc
+          rubricaDoc,
+          calificacionRolAnterior
         }) => {
           const yaCalificadoDocente = Boolean(califDoc)
           const expandida = Boolean(rubricasExpandidas[hs.id])
@@ -239,12 +257,27 @@ export default function Notas() {
               ) : (
                 <>
                   <DetalleCalificacion
-                    label="Calificación del docente (70 %)"
+                    label={
+                      calificacionRolAnterior
+                        ? 'Calificación docente anterior (70 %)'
+                        : 'Calificación docente (70 %)'
+                    }
                     valor={docPonderado}
                     ponderacion={70}
                     className="py-2.5 border-b border-black/[0.07]"
                     textoPendiente="— pendiente"
                   />
+
+                  {calificacionRolAnterior && (
+                    <Aviso variant="amber">
+                      Esta calificación se conserva con la rúbrica del rol
+                      anterior (
+                      {rubricaDoc.tipo === 'CALIF_EVALUADOR'
+                        ? 'Evaluador'
+                        : 'Expositor'}
+                      ). Consulta al docente si necesita actualizarla.
+                    </Aviso>
+                  )}
 
                   {comentario && (
                     <div className="my-3 px-4 py-3 bg-surface rounded-sm border-l-[3px] border-gold text-sm text-ink-mid leading-relaxed">
@@ -325,7 +358,7 @@ export default function Notas() {
                   )}
 
                   <DetalleCalificacion
-                    label="Promedio de coevaluación (30 %)"
+                    label="Promedio coevaluación (30 %)"
                     valor={coevPonderado}
                     ponderacion={30}
                     className="py-2.5 border-b border-black/[0.07]"

@@ -183,9 +183,24 @@ export default function Grupos() {
       gs.forEach(g => {
         const coevaluacionesEsperadas = totalEstudiantes - g.miembros.length
         g.miembros.forEach(m => {
-          const calif = mapa.get(m.usuarioId)
+          const calificaciones = mapa.get(m.usuarioId) ?? []
           const esEvaluador = m.rolGrupo === 'evaluador'
-          const maxDoc = esEvaluador ? maxDocEval : maxDocExp
+          const tipoRubricaDocente = esEvaluador
+            ? 'CALIF_EVALUADOR'
+            : 'CALIF_EXPOSITOR'
+          const califActual = calificaciones.find(
+            c => c.rubricas?.tipo === tipoRubricaDocente
+          )
+          const califOtroRol = calificaciones.find(
+            c => c.rubricas?.tipo && c.rubricas.tipo !== tipoRubricaDocente
+          )
+          const calif = califActual ?? calificaciones[0]
+          const maxDoc =
+            calif?.rubricas?.rubrica_categorias?.length > 0
+              ? puntajeMaximo(calif.rubricas)
+              : esEvaluador
+                ? maxDocEval
+                : maxDocExp
           const maxCoev = esEvaluador ? maxCoevEval : maxCoevExp
           const promedio = promediosPorEstudiante.get(m.usuarioId)
           const autoevaluaciones = mapaAutoevaluaciones.get(m.usuarioId) ?? []
@@ -204,7 +219,9 @@ export default function Grupos() {
                   70 +
                 (Number(autoCoev.puntaje) / puntajeMaximo(rubricaAutoCoev)) * 30
               : null
-          const docente = calif ? (calif.puntaje / maxDoc) * 100 : null
+          const docente = calif
+            ? (calif.puntaje / maxDoc) * 100
+            : null
           // Coevaluación bloqueada por el docente: el componente vale 0.
           const coevaluacion = m.coevaluacionBloqueada
             ? 0
@@ -213,6 +230,8 @@ export default function Grupos() {
               : null
           notas.set(m.usuarioId, {
             docente,
+            calificacionActual: califActual ?? null,
+            calificacionOtroRol: califOtroRol ?? null,
             coevaluacion,
             coevaluado:
               !m.coevaluacionBloqueada &&

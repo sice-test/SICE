@@ -4,7 +4,8 @@ import { useAuth } from '../../context/AuthContext.jsx'
 import {
   asignarEstudianteGrupo,
   etiquetaHemisemestre,
-  obtenerGruposConDetalle
+  obtenerGruposConDetalle,
+  obtenerCalificacionesDocente
 } from '../../lib/data.js'
 import {
   Eyebrow,
@@ -124,6 +125,31 @@ export default function MiGrupo() {
     setError('')
     setExito('')
     try {
+      const hemisemestresDestino =
+        (aplicarAmbos && puedeAplicarAmbos) || !otroHemi
+          ? hemisemestres ?? []
+          : [hemisemestreActivo]
+      const rolesCalificados = []
+      for (const hemi of hemisemestresDestino) {
+        const membresia = contexto.membresias?.[hemi.id]
+        if (membresia?.rolGrupo === borrador.rol) continue
+        const calificaciones = await obtenerCalificacionesDocente(
+          perfil.id,
+          hemi.id
+        )
+        if (calificaciones.length > 0) rolesCalificados.push(hemi.nombre)
+      }
+
+      if (
+        rolesCalificados.length > 0 &&
+        !window.confirm(
+          `Ya tienes una calificación docente en ${rolesCalificados.join(', ')}. ` +
+            'El cambio de rol conservará esa nota con su rúbrica original y el docente será avisado. ¿Deseas continuar?'
+        )
+      ) {
+        return
+      }
+
       await asignarEstudianteGrupo({
         paraleloId: contexto.paraleloId,
         grupoId,
