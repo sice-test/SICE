@@ -84,8 +84,8 @@ export default function CrearMateriaParalelo() {
       <div className="mb-6">
         <h2 className="text-[1.75rem]">Preparar el paralelo</h2>
         <p className="mt-1 text-sm text-ink-soft">
-          Crea o elige la materia-paralelo, importa a sus estudiantes y arma
-          los grupos.
+          Crea o elige la materia-paralelo, importa a sus estudiantes, arma
+          los grupos y asigna los roles.
         </p>
       </div>
 

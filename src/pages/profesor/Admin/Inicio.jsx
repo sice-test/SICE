@@ -16,7 +16,7 @@ const PASOS = [
   {
     to: 'crear-materia-paralelo',
     titulo: 'Preparar el paralelo',
-    descripcion: 'Crea la materia-paralelo, importa estudiantes y arma los grupos.'
+    descripcion: 'Crea la materia-paralelo, importa estudiantes, arma los grupos y asigna los roles'
   },
   {
     to: 'rubricas',
